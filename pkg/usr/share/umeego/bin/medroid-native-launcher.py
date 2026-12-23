@@ -3,7 +3,7 @@
 
 Coordinates:
 1. medroid-viewer (Wayland + libhybris Adreno GLES2 + qt_extended_surface)
-2. Xvfb (64-bit host X11 server, 864x480x24)
+2. Xvfb (64-bit host X11 server, 1014x480x24)
 3. medroid-x11-bridge (XDamage + MIT-SHM -> medroid_shm, QMP-compat -> XTest)
 4. Optional medroid-glesd (64-bit host GLES2 daemon on libn00_hybris_egl.so)
 5. Unprivileged user+mount+pid namespace running genuine PR1.3 ARMv7 binaries
@@ -950,7 +950,7 @@ def main() -> int:
     ap.add_argument("--cam-flip-rear", default="")
     ap.add_argument("--cam-flip-front", default="")
     ap.add_argument("--display", type=int, default=0, help="X display number (0 = auto, prefer 9)")
-    ap.add_argument("--width", type=int, default=864)
+    ap.add_argument("--width", type=int, default=1014)
     ap.add_argument("--height", type=int, default=480)
     ap.add_argument("--rotate", type=int, default=270, choices=(0, 90, 180, 270))
     ap.add_argument("--touch-interval", type=int, default=8)
@@ -1083,6 +1083,10 @@ def main() -> int:
             v_env = os.environ.copy()
             v_env.setdefault("XDG_RUNTIME_DIR", str(xdg_rt))
             v_env.setdefault("WAYLAND_DISPLAY", detect_wayland_display(xdg_rt))
+            fullscreen_shim = bin_dir / "lib" / "libmedroid_fullscreen.so"
+            if fullscreen_shim.is_file():
+                preload = v_env.get("LD_PRELOAD", "")
+                v_env["LD_PRELOAD"] = f"{fullscreen_shim}:{preload}" if preload else str(fullscreen_shim)
             v_cmd = [
                 args.viewer,
                 "--shm", str(shm_path),
@@ -1547,6 +1551,48 @@ def main() -> int:
             print("medroid-native: using Ubuntu Touch return icon",
                   file=sys.stderr, flush=True)
 
+        # Stage a responsive full-height MeeGo launcher layout so the app grid
+        # reflows across the taller 480x1014 portrait framebuffer.
+        home_css_dst = guest_tmp / "meegotouchhome.css"
+        home_css_src = rootfs / "usr/share/themes/base/meegotouch/meegotouchhome/style/meegotouchhome.css"
+        if home_css_src.is_file():
+            try:
+                css_text = home_css_src.read_text(encoding="utf-8", errors="replace")
+                css_text, css_count = re.subn(
+                    r"(LauncherStyle\.Portrait\s*\{)([^}]*)(\})",
+                    lambda m: m.group(1) + re.sub(
+                        r"(?m)^(\s*(?:minimum-size|preferred-size|maximum-size):\s*)100%\s+\S+;",
+                        r"\g<1>100% 100%;",
+                        m.group(2),
+                    ) + m.group(3),
+                    css_text,
+                    count=1,
+                )
+                if css_count:
+                    css_text = re.sub(
+                        r"(MWidgetStyle#SwipeLauncherPannedWidget\s*\{)([^}]*)(\})",
+                        lambda m: m.group(1) + re.sub(
+                            r"(?m)^(\s*padding-bottom:\s*)[^;]+;",
+                            r"\g<1>4.0mm;",
+                            m.group(2),
+                            count=1,
+                        ) + m.group(3),
+                        css_text,
+                        count=1,
+                    )
+                    home_css_dst.write_text(css_text, encoding="utf-8")
+                    cache_dir = rootfs / "var/cache/meegotouch/css"
+                    if cache_dir.is_dir():
+                        for cache_file in cache_dir.glob("*meegotouchhome*"):
+                            try:
+                                cache_file.unlink()
+                            except OSError:
+                                pass
+                elif home_css_dst.exists():
+                    home_css_dst.unlink()
+            except OSError:
+                pass
+
         # 5. Launch PR1.3 rootfs inside unprivileged user + mount + pid namespace
         q = shlex.quote
         overlay_dir = install_root / "guest-overlay"
@@ -1721,6 +1767,13 @@ if [ -d {q(str(overlay_dir))} ]; then
             mount --bind {q(str(overlay_dir))}/"$ov_f" "$R/usr/local/libexec/medroid/$ov_f" 2>/dev/null || true
         fi
     done
+fi
+if [ -f {q(str(home_css_dst))} ]; then
+    if [ ! -e "$R/usr/share/themes/base/meegotouch/meegotouchhome/style/meegotouchhome.css" ]; then
+        mkdir -p "$R/usr/share/themes/base/meegotouch/meegotouchhome/style"
+        : > "$R/usr/share/themes/base/meegotouch/meegotouchhome/style/meegotouchhome.css"
+    fi
+    mount --bind {q(str(home_css_dst))} "$R/usr/share/themes/base/meegotouch/meegotouchhome/style/meegotouchhome.css" 2>/dev/null || true
 fi
 ic_src=""
 if [ -f {q(str(return_icon_dst))} ]; then
