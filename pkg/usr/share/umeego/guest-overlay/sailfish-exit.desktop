@@ -1,0 +1,13 @@
+[Desktop Entry]
+Encoding=UTF-8
+Version=1.0
+Type=Application
+Terminal=false
+Name=Ubuntu Touch
+Name[zh_CN]=返回 Ubuntu Touch
+Comment=Return to Ubuntu Touch (stop MeeGo)
+Comment[zh_CN]=返回 Ubuntu Touch（停止 MeeGo）
+Exec=/usr/bin/sailfish-exit shutdown
+Icon=/usr/share/icons/hicolor/80x80/apps/sailfish-exit.png
+Categories=System;Utility;
+X-Osso-Type=application/x-executable

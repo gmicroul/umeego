@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Terminal=false
+Icon=umeego
+Exec=/usr/bin/umeego
+Name=umeego
+Name[zh_CN]=umeego (MeeGo N9)
+Comment=Run MeeGo 1.2 Harmattan PR1.3 on Ubuntu Touch
+Comment[zh_CN]=在 Ubuntu Touch 上原生运行 MeeGo 1.2 Harmattan PR1.3
+StartupWMClass=umeego
+Categories=System;Emulator;
+X-Lomiri-Touch=true
+X-Lomiri-Supported-Orientations=portrait
+X-Ubuntu-Supported-Orientations=portrait
+X-Lomiri-Rotates-Window-Contents=false

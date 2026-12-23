@@ -1,0 +1,60 @@
+Harmattan QEMU — source and runtime distribution
+
+Copyright holders retain ownership of their respective work.
+Project additions without a more specific notice: Copyright (C) 2026 YZune
+and contributors, GPL-2.0-or-later.
+
+The LICENSE file provides the GNU GPL version 2 text. The choice of later
+versions applies only where permitted by the applicable file notice.
+Some inherited Nokia files allow GPL version 2 or version 3 specifically;
+others allow version 2 or later. Those notices are preserved in the patches.
+QEMU as a combined program is distributed under GPLv2, subject to its own
+file-level license inventory. This patch repository does not replace that
+inventory. Preserve all upstream notices when applying or redistributing it.
+
+The N00 SSI controller's register contracts derive from Nokia's GPLv2-only
+kernel 2.6.32-20121301+0m8 SSI headers/driver. n00-ssi-core.h and n00-ssi.c
+are GPL-2.0-only; retain that distinction from the older QEMU device sources.
+
+The experimental guest-kernel patches apply to the original Nokia PR1.3
+Linux sources. Inherited code keeps its original GPLv2 notices; in
+particular sec_hal_entry.S is Copyright (C) 2008 Nokia Corporation.
+
+The DGLES Cocoa and Linux OSMesa additions, n00-n9-skin.h and
+n00-n9-frame.h have explicit MIT notices.
+MIT text is provided in LICENSES/MIT.txt. The DGLES archive contains other
+components under their own terms; it is not uniformly MIT-licensed.
+
+The website's docs/assets/cobble.js is Copyright (C) 2026 YZune and
+contributors, Apache-2.0. Its web adaptation uses equal-corner cubic paths,
+inset surfaces and resize handling. License text is in LICENSES/Apache-2.0.txt.
+
+Nokia source provenance: Software Heritage revision
+swh:1:rev:32530f6ab08f80a53bf56843ab793eefde75a67f
+and the Harmattan PR1.3 gles-libs_1.4.2-3+0m6.tar.gz source package.
+See docs/sources.md for identifiers and checksums.
+
+No firmware, retail root filesystem, guest kernel binary, SDK installer,
+Nokia Pure font, theme asset, third-party application package, or Livven
+device artwork is included. Their availability in an archive does not grant
+redistribution rights. Local import or export tools do not grant those rights.
+
+docs/screenshots/*.png contains selected runtime captures for documenting
+the emulator. The depicted Harmattan interface, icons, fonts and trademarks
+remain the work of Nokia and their respective rights holders. The project's
+GPL notice does not relicense that depicted content. These captures are not
+standalone theme/font assets or a guest software distribution. Capture
+provenance is recorded in docs/screenshots/README.md.
+
+中文说明：各权利人保留各自作品的权利。无更具体声明的新增代码与文档采用
+GPL-2.0-or-later；继承文件及 MIT 标记代码保留原声明。外部固件、镜像、
+字体和素材不在本仓库许可范围内，也未作为独立资源包含在源码发布中。
+docs/screenshots/ 下的运行截图用于说明模拟器实际行为，画面中的原界面、
+图标、字体和商标仍归 Nokia 及各自权利人，不因项目 GPL 声明而重新许可。
+详细来源与许可边界见 docs/sources.zh-CN.md。
+N00 SSI 控制器依据 Nokia 内核 SSI 接口实现，相关 C 源码明确采用 GPL-2.0-only。
+实验性客体内核补丁保留原 Linux/Nokia GPLv2 声明；sec_hal_entry.S 的原版权为 Nokia 2008。
+
+网站 docs/assets/cobble.js 的版权归 YZune 及贡献者所有，采用 Apache-2.0。
+网页适配包含等尺寸转角的三次曲线路径、内层表面及尺寸监听。
+许可全文见 LICENSES/Apache-2.0.txt。

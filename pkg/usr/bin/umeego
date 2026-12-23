@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Main entrypoint for umeego on Ubuntu Touch."""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+APP_VERSION = "0.4.2"
+
+
+def _find_install_root() -> Path:
+    env_root = os.environ.get("MEDROID_INSTALL_ROOT", "").strip()
+    if env_root and Path(env_root).is_dir():
+        return Path(env_root)
+    sys_root = Path("/usr/share/umeego")
+    if (sys_root / "bin/medroid-native-launcher.py").is_file():
+        return sys_root
+    here = Path(__file__).resolve().parent.parent
+    if (here / "scripts/medroid-native-launcher.py").is_file():
+        return here
+    return sys_root
+
+
+def _load_mod(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _script(root: Path, name: str) -> Path:
+    for sub in ("bin", "scripts"):
+        p = root / sub / name
+        if p.is_file():
+            return p
+    return root / "bin" / name
+
+
+def _stop_running(rt_dir: Path) -> int:
+    pf = rt_dir / "launcher.pid"
+    try:
+        pid = int(pf.read_text(encoding="ascii").strip())
+        if b"medroid-native-launcher" not in Path(f"/proc/{pid}/cmdline").read_bytes():
+            print("umeego: not running")
+            return 0
+    except (OSError, ValueError):
+        print("umeego: not running")
+        return 0
+    os.kill(pid, signal.SIGTERM)
+    dl = time.monotonic() + 5.0
+    while time.monotonic() < dl:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            print("umeego: stopped")
+            return 0
+        time.sleep(0.1)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+    print("umeego: stopped")
+    return 0
+
+
+def main() -> int:
+    root = _find_install_root()
+    os.environ["MEDROID_INSTALL_ROOT"] = str(root)
+    xdg_rt = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    os.environ.setdefault("XDG_RUNTIME_DIR", str(xdg_rt))
+    os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={xdg_rt}/dbus/user_bus_socket")
+    rt_dir = xdg_rt / "medroid"
+    rt_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    ap = argparse.ArgumentParser(prog="umeego", description="umeego — MeeGo 1.2 Harmattan PR1.3 on Ubuntu Touch")
+    ap.add_argument("--launch", action="store_true", help="Launch MeeGo directly using saved config")
+    ap.add_argument("--stop", action="store_true", help="Stop the running MeeGo session")
+    ap.add_argument("--status", action="store_true", help="Print status as JSON")
+    ap.add_argument("--check", action="store_true", help="Run device compatibility checks as JSON")
+    ap.add_argument("--import", dest="import_src", metavar="PATH", help="Import N9 PR1.3 .bin, .tar.*, .ext4, or dir")
+    ap.add_argument("--export", dest="export_dst", metavar="PATH", help="Export rootfs backup archive")
+    ap.add_argument("--version", action="store_true", help="Print version")
+    args, extra = ap.parse_known_args()
+
+    if args.version:
+        print(f"umeego {APP_VERSION}")
+        return 0
+    if args.stop:
+        return _stop_running(rt_dir)
+
+    rf_script = _script(root, "medroid-rootfs.py")
+    if args.check:
+        os.execv(sys.executable, [sys.executable, "-B", str(rf_script), "check"])
+    if args.status:
+        rf = _load_mod(rf_script, "medroid_rootfs")
+        cfg = rf.load_config()
+        rpath = rf.resolve_rootfs(cfg)
+        state = "stopped"
+        try:
+            pid = int((rt_dir / "launcher.pid").read_text(encoding="ascii").strip())
+            if b"medroid-native-launcher" in Path(f"/proc/{pid}/cmdline").read_bytes():
+                state = (rt_dir / "launcher.state").read_text(encoding="ascii").strip() or "running"
+        except (OSError, ValueError):
+            pass
+        print(json.dumps({
+            "version": APP_VERSION,
+            "status": state,
+            "rootfs": str(rpath),
+            "rootfs_valid": rf.is_valid_rootfs(rpath),
+            "config": cfg,
+        }, indent=2))
+        return 0
+    if args.import_src:
+        os.execv(sys.executable, [sys.executable, "-B", str(rf_script), "import", args.import_src])
+    if args.export_dst:
+        os.execv(sys.executable, [sys.executable, "-B", str(rf_script), "export", args.export_dst])
+    if args.launch:
+        rf = _load_mod(rf_script, "medroid_rootfs")
+        cfg = rf.load_config()
+        cmd = rf.build_launcher_cmd(root, cfg, extra)
+        os.execv(cmd[0], cmd)
+
+    # Default GUI mode: start session D-Bus backend, then launch the Lomiri/QtQuick UI.
+    qml_bin = "/usr/lib/qt5/bin/qmlscene"
+    if not Path(qml_bin).is_file():
+        qml_bin = shutil.which("qmlscene") or "qmlscene"
+    ctl_script = _script(root, "medroid-ctl.py")
+    ready_file = rt_dir / f"ctl-ready-{os.getpid()}"
+    ctl_log = (rt_dir / "ctl.log").open("wb")
+    ready_file.unlink(missing_ok=True)
+    ctl_proc = subprocess.Popen(
+        [sys.executable, "-B", str(ctl_script), "--parent-pid", str(os.getpid()), "--ready-file", str(ready_file)],
+        stdin=subprocess.DEVNULL, stdout=ctl_log, stderr=ctl_log,
+        start_new_session=True,
+    )
+    ctl_log.close()
+    dl = time.monotonic() + 3.0
+    while time.monotonic() < dl and not ready_file.exists():
+        if ctl_proc.poll() is not None:
+            break
+        time.sleep(0.03)
+    ready_file.unlink(missing_ok=True)
+
+    q_env = os.environ.copy()
+    if "WAYLAND_DISPLAY" not in q_env:
+        q_env["WAYLAND_DISPLAY"] = "wayland-0" if (xdg_rt / "wayland-0").exists() else "../../display/wayland-0"
+    res = subprocess.run([qml_bin, str(root / "qml/umeego.qml")], env=q_env)
+    return res.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

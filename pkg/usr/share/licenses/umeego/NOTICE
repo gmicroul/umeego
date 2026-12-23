@@ -1,0 +1,27 @@
+MeDroid Third-Party Notices & Licenses
+======================================
+
+This package distributes NO proprietary Nokia firmware, Nokia SDK media,
+or Sailfish OS proprietary icons. Users provide their own Nokia N9 PR1.3
+firmware locally, and the in-guest return icon is rendered dynamically at
+runtime from the host device's already-installed system theme.
+
+Included / Bundled Components:
+1. MeDroid host/guest bridges, viewer, GLES2 proxy, Silica QML UI, and scripts
+   - License: MIT (and GPL-2.0-or-later where combined with GPLv2 components).
+
+2. YZune/harmattan-qemu guest helpers (invoker-direct.sh, n00-orientation-provider,
+   n00-compositor-handoff.so, n00-compositor-handoff-fbo.so)
+   - Upstream: https://github.com/YZune/harmattan-qemu
+   - License: GPL-2.0 (see GPL-2.0.txt and HARMATTAN-QEMU-NOTICE).
+
+3. X.Org Xvfb, xkbcomp, xkeyboard-config, and private X11/XKB shared libraries
+   - Source: Ubuntu 24.04 (noble) arm64 packages (xserver-xorg-core/xvfb,
+     x11-xkb-utils, xkb-data, libx11, libxcb, libxext, libxdamage, libxfixes,
+     libxtst, libxfont2, libxkbfile, libxau, libxdmcp, libfontenc, libbrotli,
+     libbsd, libmd, libbz2, libunwind, libglvnd).
+   - License: MIT / X11 / BSD-2-Clause / BSD-3-Clause / bzip2-1.0.6.
+
+4. e2fsprogs debugfs (used on-device to extract ext4 rootfs without root)
+   - Source: Ubuntu 24.04 (noble) arm64 e2fsprogs 1.47.0.
+   - License: GPL-2.0-or-later (see GPL-2.0.txt).

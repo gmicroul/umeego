@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Terminal=false
+Icon=umeego
+Exec=/bin/true
+Name=umeego Viewer
+NoDisplay=true
+StartupWMClass=umeego-viewer
+X-Lomiri-Touch=true
+X-Lomiri-Supported-Orientations=portrait
+X-Ubuntu-Supported-Orientations=portrait
+X-Lomiri-Rotates-Window-Contents=false
